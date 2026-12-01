@@ -274,6 +274,30 @@ Em cada projeto (`permission_saas_api/`, `permission_saas_audit/`, `permission_s
 Os testes da aplicação principal rodam no profile `test`, com H2 em memória: não precisam de banco nem
 do Config Server. Os outros dois projetos ainda não têm testes automatizados.
 
+## Integração contínua (GitHub Actions)
+
+Cada repositório de aplicação tem um workflow em `.github/workflows/push-ci.yml`. Ele roda a cada push,
+em qualquer branch, e também à mão, pelo botão "Run workflow" da aba Actions. A cada execução, o GitHub
+cria uma máquina nova (`ubuntu-latest`), o workflow instala a versão certa do Java ou do Node e roda o
+mesmo comando que confere o repositório na sua máquina:
+
+| Repositório              | Ambiente          | Comando                    | O que confere                                                                                   |
+| ------------------------ | ----------------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
+| `permission_saas_api`    | Java 21 (Temurin) | `./mvnw -B verify`         | o build, os testes de unidade (com a verificação do Spring Modulith) e os de integração (`*IT`, no H2) |
+| `permission_saas_audit`  | Java 21 (Temurin) | `./mvnw -B verify`         | o build (o serviço ainda não tem testes)                                                        |
+| `permission_saas_config` | Java 21 (Temurin) | `./mvnw -B verify`         | o build                                                                                         |
+| `permission_saas_front`  | Node 24           | `npm ci` e `npm run check` | os tipos (`tsc -b`), o build do Vite, o ESLint e o Prettier                                     |
+
+- O resultado aparece ao lado de cada commit (✓ ou ✗), na aba Actions e no selo do README de cada
+  repositório. Um CI vermelho não recusa o push: ele avisa.
+- As dependências do Maven e do npm ficam em cache entre as execuções, com a chave tirada do `pom.xml` ou
+  do `package-lock.json`. No front, a primeira execução levou ~1 min, e a seguinte, com o cache, ~20 s.
+- O token do workflow só lê o repositório (`permissions: contents: read`), e nenhum segredo é necessário:
+  os testes da api usam o profile `test`.
+- O guarda-chuva não tem CI. Um push num submódulo dispara o CI daquele repositório, e o guarda-chuva só
+  registra o ponteiro.
+- Para reproduzir uma falha, rode o mesmo comando na pasta do repositório.
+
 ## Coleção do Postman
 
 A coleção fica em `docs/postman/permission-saas.postman_collection.json`, com asserções em cada
