@@ -1442,6 +1442,136 @@
                       }
                     }
                   ]
+                },
+                {
+                  "name": "400 — id que nao e UUID",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/abc",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "abc"
+                      ]
+                    },
+                    "description": "A01: um id que nao converte para UUID e erro do cliente (MethodArgumentTypeMismatchException), e nao 500."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                          "pm.test('cita o parametro', () => pm.expect(pm.response.json().message).to.include('projectId'));",
+                          "pm.test('nao vira 500', () => pm.expect(pm.response.code).to.be.below(500));"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "405 — metodo nao suportado",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects"
+                      ]
+                    },
+                    "description": "A01: /projects aceita GET e POST; outro metodo responde 405 pelo status que a excecao do Spring MVC ja traz."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('405 Method Not Allowed', () => pm.response.to.have.status(405));",
+                          "pm.test('nao vira 500', () => pm.expect(pm.response.code).to.be.below(500));"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "404 — URL inexistente",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/nao-existe",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "nao-existe"
+                      ]
+                    },
+                    "description": "A01: um caminho que nenhum controller atende responde 404, e nao 500."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                          "pm.test('nao vira 500', () => pm.expect(pm.response.code).to.be.below(500));"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "415 — import de rotas sem multipart",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/99999999-9999-9999-9999-999999999999/routes/import",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "99999999-9999-9999-9999-999999999999",
+                        "routes",
+                        "import"
+                      ]
+                    },
+                    "description": "A01: o import de CSV pede multipart/form-data; um corpo JSON responde 415 antes de procurar o projeto.",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('415 Unsupported Media Type', () => pm.response.to.have.status(415));",
+                          "pm.test('nao vira 500', () => pm.expect(pm.response.code).to.be.below(500));"
+                        ]
+                      }
+                    }
+                  ]
                 }
               ],
               "description": "CRUD de projetos. O primeiro passo cria o projeto de testes (testProjectId, com maxRoles 1), usado pelas subpastas roles, routes e exclusao; o projeto do Fluxo completo so e lido e alterado."
