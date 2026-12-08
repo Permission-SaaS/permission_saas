@@ -271,8 +271,9 @@ Em cada projeto (`permission_saas_api/`, `permission_saas_audit/`, `permission_s
 ./mvnw verify                      # inclui os testes de integração (*IT)
 ```
 
-Os testes da aplicação principal rodam no profile `test`, com H2 em memória: não precisam de banco nem
-do Config Server. Os outros dois projetos ainda não têm testes automatizados.
+Os testes de integração da aplicação principal (`*IT`) rodam num PostgreSQL 16 de verdade, que o
+Testcontainers sobe num container durante o `./mvnw verify`: precisam do Docker rodando, mas não do banco
+local nem do Config Server. Os de unidade não precisam de nada. Os outros dois projetos ainda não têm testes automatizados.
 
 ## Integração contínua (GitHub Actions)
 
@@ -283,7 +284,7 @@ mesmo comando que confere o repositório na sua máquina:
 
 | Repositório              | Ambiente          | Comando                    | O que confere                                                                                   |
 | ------------------------ | ----------------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| `permission_saas_api`    | Java 21 (Temurin) | `./mvnw -B verify`         | o build, os testes de unidade (com a verificação do Spring Modulith) e os de integração (`*IT`, no H2) |
+| `permission_saas_api`    | Java 21 (Temurin) | `./mvnw -B verify`         | o build, os testes de unidade (com a verificação do Spring Modulith) e os de integração (`*IT`, num PostgreSQL do Testcontainers) |
 | `permission_saas_audit`  | Java 21 (Temurin) | `./mvnw -B verify`         | o build (o serviço ainda não tem testes)                                                        |
 | `permission_saas_config` | Java 21 (Temurin) | `./mvnw -B verify`         | o build                                                                                         |
 | `permission_saas_front`  | Node 24           | `npm ci` e `npm run check` | os tipos (`tsc -b`), o build do Vite, o ESLint e o Prettier                                     |
