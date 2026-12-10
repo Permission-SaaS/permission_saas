@@ -130,13 +130,17 @@ Em `prod`, se faltar uma variável ou o Config Server não responder, o serviço
 | `RABBITMQ_HOST`                                            | os dois   | `localhost`                                                   | não usada: o endereço vem do Config Server                       |
 | `RABBITMQ_USERNAME` / `RABBITMQ_PASSWORD`                  | os dois   | `saas`/`saas123`                                              | os mesmos, definidos no `docker-compose.yml`                     |
 | `SWAGGER_USERNAME` / `SWAGGER_PASSWORD`                    | principal | `admin`/`admin123`                                            | vêm do `.env`                                                     |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `JWT_SECRET` | principal | valores de mentira                                            | vêm do `.env` (\*)                                                |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`                | principal | valores de mentira                                            | vêm do `.env` (\*)                                                |
+| `JWT_SECRET`                                               | principal | um segredo só de desenvolvimento, com 43 bytes                | vem do `.env`; precisa de pelo menos 32 bytes (\*\*)              |
 | `POSTGRES_HOST_PORT`                                       | o Compose | —                                                             | `5432`: porta da **máquina** em que o override publica o banco principal |
 | `VITE_DEV_CLIENT_ID`                                       | o build do front | o `.env.local` do front                              | vem do `.env`, como argumento de build da imagem do `front`       |
 
-(\*) OAuth2 e JWT não são usados pelo fluxo implementado: o `SecurityConfig` desabilita o
-`oauth2Login`, e login/JWT é trabalho futuro. Mesmo assim, o client do Google precisa de um valor não
-vazio para o contexto subir. Não é preciso criar credencial no Google Cloud Console.
+(\*) O login com o Google ainda não é usado: o `SecurityConfig` desabilita o `oauth2Login`. Mesmo
+assim, o client do Google precisa de um valor não vazio para o contexto subir. Não é preciso criar
+credencial no Google Cloud Console.
+
+(\*\*) O `JWT_SECRET` assina e confere os tokens com HS256, que exige pelo menos 32 bytes: com menos, a
+aplicação não sobe. Gere um aleatório com `openssl rand -base64 32`.
 
 O `.env` serve só ao Compose, que o lê sozinho e repassa aos containers apenas os segredos. O Spring
 Boot não lê `.env`. Não o exporte num terminal: uma variável `SPRING_DATASOURCE_*` que tenha sobrado
