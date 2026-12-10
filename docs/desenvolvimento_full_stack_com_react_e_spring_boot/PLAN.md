@@ -2,7 +2,7 @@
 
 **Aluno:** Jairo Williams Guedes Lopes Neto
 **Disciplina:** Desenvolvimento Full Stack com React e Spring Boot [26E4_3]
-**Prazo:** 14/12/2026 23:59 (PDF no Moodle; os envios só abrem nesse dia, às 07:00; 2 tentativas)
+**Prazo:** 21/12/2026 23:59 (PDF no Moodle; 2 tentativas). Era 14/12, e o professor adiou em 09/12; falta confirmar quando os envios abrem (antes, só no próprio dia, às 07:00)
 **Situação:** 🟡 em andamento — plano aprovado em 16/11/2026 e reordenado no mesmo dia (deploy para o fim)
 **Disponibilidade:** ~2h/dia, variável
 **Base:** Permission SaaS como ficou depois da disciplina de React (tag `react-entrega`): o
@@ -185,9 +185,24 @@ disciplina de React, então o bloco 2 as melhora em vez de construí-las.
 | 3. Segurança | 4 | 30/11–04/12 | diagnóstico; migration do refresh token; login, refresh, logout e `/auth/me`; regra de dono nos projetos; bloqueio por tentativas; CORS; HTTPS local com o Caddy; testes de segurança; ADR-018; achados A05–A08, A22, A24 e A26 (com folga, A23 e A25) | 14, 16 |
 | 4. JWT no front e logout seguro | 5 | 05–07/12 | a sessão em Zustand no lugar do Redux; interceptor de refresh do Axios; login e cadastro de verdade com shadcn/ui; logout chamando a API; o token fora do `localStorage`; sai o `VITE_DEV_CLIENT_ID`; o CRUD funcionando com o JWT; achado A09 e a parte do A20 que tira o Redux | 6, 8, 15 |
 | 5. Exportar, importar e refatorar | 5 | 08–11/12 | export e import do projeto em JSON, com dono, validação e limite de tamanho; testes de segurança da exportação; botões no front; achados A10–A12 e A27 e, com folga, A28–A30 e os da fila (A13–A17 e A31–A33) | 9–13 |
-| 6. Fechamento | 7 | 12–13/12 | prints; `ENTREGA.md` (visão geral, como rodar localmente, Docker, testes, link do código de cada funcionalidade); o PDF `jaironeto_desenvolvimentofullstackcomreactespringboot_pd.pdf`; a seção "Uso de IA" do README; a tag `fullstack-entrega` | todas |
-| Envio | — | 14/12, depois das 07:00 | o Jairo posta o PDF no Moodle | — |
+| 6. Fechamento | 7 | 19–20/12 | prints; `ENTREGA.md` (visão geral, como rodar localmente, Docker, testes, link do código de cada funcionalidade); o PDF `jaironeto_desenvolvimentofullstackcomreactespringboot_pd.pdf`; a seção "Uso de IA" do README; a tag `fullstack-entrega` | todas |
+| Envio | — | até 21/12 (abertura a confirmar) | o Jairo posta o PDF no Moodle | — |
 | Deploy | 6 (opcional) | só com folga | a stack no ar (decisão 10). Sem folga, vai para a próxima disciplina, e o relatório explica que o deploy foi adiantado (Docker, CI, Caddy) mas não feito | — |
+
+### Replanejamento de 08/12
+
+O bloco 2 fechou em 07/12, uns 5 dias depois do previsto, e sobraram 6 dias para uns 14 de trabalho. O
+escopo ficou inteiro, e as datas foram apertadas: **bloco 3 em 08–09/12, bloco 4 em 10/12, bloco 5 em
+11–12/12 e bloco 6 em 13/12**. Para caber, a divisão do bloco 3 mudou, por escolha do Jairo: ele escreve
+o núcleo (o caso de uso do login, que confere a senha e emite os tokens; a regra de dono nos projetos; parte
+dos testes de segurança) e roda os experimentos do Caddy. A IA faz o encanamento (a migration, a
+configuração do resource server, o cookie, a rotação do refresh com detecção de reuso, o CORS e o Caddy),
+explicado e em commits revisáveis. O diagnóstico do bloco 3 ficou na versão curta, com 6 perguntas.
+
+**Atualização de 09/12:** o professor adiou a entrega para **21/12**. A divisão do bloco 3 continua, e o
+**Caddy volta para o Jairo**, porque adianta o deploy. Os dias a mais viram folga. Cronograma novo: **bloco 3
+em 09–12/12, bloco 4 em 13–15/12, bloco 5 em 16–18/12 e bloco 6 em 19–20/12**. As datas da tabela do
+cronograma acima são as originais, de 16/11.
 
 ### Ordem de corte, se atrasar
 
@@ -234,7 +249,7 @@ O JWT, o logout seguro, o export protegido e os testes de segurança **não são
 - [ ] **Bloco 4:** sessão em Zustand; JWT no front; login e cadastro; logout seguro
 - [ ] **Bloco 5:** exportar e importar; refatoração
 - [ ] **Bloco 6:** `ENTREGA.md`, prints, PDF, tag `fullstack-entrega`
-- [ ] PDF postado no Moodle (14/12, a partir das 07:00)
+- [ ] PDF postado no Moodle (até 21/12; abertura a confirmar)
 - [ ] Deploy (opcional, só com folga)
 
 ---
