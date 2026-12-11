@@ -8,3 +8,11 @@ spring:
 audit:
   service:
     url: http://audit-service:8081
+
+# The exception to "never localhost": a CORS origin is the address the browser sees, here
+# the front container published on port 3000. nginx forwards the Origin header, so Spring
+# checks it.
+app:
+  cors:
+    allowed-origins:
+      - http://localhost:3000

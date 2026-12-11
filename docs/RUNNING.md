@@ -154,7 +154,7 @@ profile. Os arquivos ficam em [`config-repo/`](../config-repo/) (ADR-012):
 | Arquivo                                   | Vale para                        | O que tem                              |
 | ----------------------------------------- | -------------------------------- | -------------------------------------- |
 | `config-repo/application-prod.yml`        | todos os serviços em `prod`      | log de SQL desligado, endereço do RabbitMQ |
-| `config-repo/permission-service-prod.yml` | a aplicação principal em `prod`  | endereço do banco e do `audit-service` |
+| `config-repo/permission-service-prod.yml` | a aplicação principal em `prod`  | endereço do banco e do `audit-service`; as origens do CORS (o front na porta 3000) |
 | `config-repo/audit-service-prod.yml`      | o `audit-service` em `prod`      | endereço do banco                      |
 
 Senhas e segredos não ficam no `config-repo/`: o Config Server entrega a configuração em texto puro.
