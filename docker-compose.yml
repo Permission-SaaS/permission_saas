@@ -121,8 +121,6 @@ services:
 
   front:
     build:
-      args:
-        - VITE_DEV_CLIENT_ID=${VITE_DEV_CLIENT_ID}
       context: ./permission_saas_front
       dockerfile: Dockerfile
     depends_on:

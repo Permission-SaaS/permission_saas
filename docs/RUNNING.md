@@ -78,12 +78,12 @@ docker compose config                               # o resultado da junção, p
   `nginx.conf` do front devolve o `index.html` para qualquer rota do React Router (o F5 em
   `/projects/...` funciona) e repassa o `/api/...` para o `permission-service:8080`, sem o prefixo,
   como o proxy do Vite faz em desenvolvimento. Com a API parada, o `/api` responde 504 em 5 s.
-- O `VITE_DEV_CLIENT_ID` do `.env` entra na imagem como argumento de build: o Vite grava o valor no
-  JavaScript. Mudar o `.env` e reiniciar o container não basta; rode `docker compose up -d --build front`.
-  O valor fica visível no navegador, então segredo nunca vai numa variável `VITE_`. Ela é provisória e
-  sai com o login de verdade.
-- Abra o front por `http://localhost:3000`. Pelo IP da rede (por exemplo, no celular), os avisos na tela
-  quebram: o `crypto.randomUUID()` só existe em HTTPS ou no `localhost`.
+- O front não tem mais variável de build: o dono dos projetos vem do login (bloco 4 da Full Stack). Uma
+  variável `VITE_` fica gravada no JavaScript e visível no navegador, então segredo nunca vai numa delas.
+- Abra o front por `http://localhost:3000`. Pelo IP da rede (por exemplo, no celular), o login é
+  recusado, porque a origem não está na lista do CORS, e mesmo liberada o F5 perderia a sessão: o cookie
+  do refresh é `Secure`, e o navegador só o guarda em HTTPS ou no `localhost`. Os avisos na tela também
+  quebram, porque o `crypto.randomUUID()` só existe nesses dois casos.
 - Os dados ficam em volumes (`permission_saas_pgdata`, `audit_pgdata`); o arquivo
   `logs/audit-events.txt` do `audit-service` fica no volume `audit_logs`, e as mensagens do RabbitMQ
   no `rabbitmq_data`. Tudo isso sobrevive a
@@ -133,7 +133,6 @@ Em `prod`, se faltar uma variável ou o Config Server não responder, o serviço
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`                | principal | valores de mentira                                            | vêm do `.env` (\*)                                                |
 | `JWT_SECRET`                                               | principal | um segredo só de desenvolvimento, com 43 bytes                | vem do `.env`; precisa de pelo menos 32 bytes (\*\*)              |
 | `POSTGRES_HOST_PORT`                                       | o Compose | —                                                             | `5432`: porta da **máquina** em que o override publica o banco principal |
-| `VITE_DEV_CLIENT_ID`                                       | o build do front | o `.env.local` do front                              | vem do `.env`, como argumento de build da imagem do `front`       |
 
 (\*) O login com o Google ainda não é usado: o `SecurityConfig` desabilita o `oauth2Login`. Mesmo
 assim, o client do Google precisa de um valor não vazio para o contexto subir. Não é preciso criar

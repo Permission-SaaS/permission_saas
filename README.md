@@ -19,7 +19,7 @@ cada uma acrescentou está em [Evolução](#evolução).
 
 **Stack:** Java 21 · Spring Boot 4.1.0 · Spring Data JPA · PostgreSQL 16 · Flyway · Spring Modulith · Spring Cloud OpenFeign · Spring Cloud Config · RabbitMQ · Spring Batch · Docker Compose · Maven
 
-**Front-end:** React 19 · TypeScript · Vite · Tailwind CSS · React Router · TanStack Query · Redux Toolkit
+**Front-end:** React 19 · TypeScript · Vite · Tailwind CSS · shadcn/ui · React Router · TanStack Query · Axios · React Hook Form · Zod · Zustand
 
 ---
 
@@ -59,9 +59,8 @@ O caminho feliz completo (cliente → plano → ApiKey → projeto → validaç�
 `API.md` [da aplicação principal](https://github.com/Permission-SaaS/permission_saas_api/blob/main/docs/API.md) e [do `audit-service`](https://github.com/Permission-SaaS/permission_saas_audit/blob/main/docs/API.md). Profiles, variáveis de ambiente, rodar fora do Docker, debug,
 testes e o que fazer com a porta 5432 ocupada: [`docs/RUNNING.md`](docs/RUNNING.md).
 
-Para criar projetos pelo front, o `.env` precisa do `VITE_DEV_CLIENT_ID`, o id de um cliente cadastrado
-(o `GET /clients` lista os clientes); depois de mudá-lo, rode `docker compose up -d --build front`. Para
-desenvolver o front com recarga automática, rode-o com o Node: os passos estão no
+No front (`http://localhost:3000`), crie uma conta em **Criar conta**: ela já entra logada e vê só os
+próprios projetos. Para desenvolver o front com recarga automática, rode-o com o Node: os passos estão no
 [`README.md` do `permission_saas_front`](https://github.com/Permission-SaaS/permission_saas_front#readme).
 
 ```
@@ -69,7 +68,7 @@ permission_saas/                guarda-chuva (este repositório)
 ├── permission_saas_api/        submódulo: aplicação principal (monolito modular)
 ├── permission_saas_audit/      submódulo: trilha de auditoria extraída como serviço
 ├── permission_saas_config/     submódulo: configuração centralizada (Spring Cloud Config)
-├── permission_saas_front/      submódulo: front-end em React (CRUD de projetos e login simulado)
+├── permission_saas_front/      submódulo: front-end em React (login com JWT e CRUD de projetos)
 ├── config-repo/                os arquivos de configuração que o config-server serve
 ├── docker-compose.yml          orquestra as aplicações e os bancos
 ├── docker/                     script de inicialização do Postgres da aplicação principal
