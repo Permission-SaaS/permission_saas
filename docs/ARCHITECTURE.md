@@ -22,7 +22,8 @@ A extração segue o padrão *Strangler Fig* — uma capacidade de cada vez, com
 | `permission-service` → `audit-service` | RabbitMQ, fila `audit.events`, assíncrono | Gravar cada validação de permissão na trilha | ADR-013 |
 | `permission-service` → `audit-service` | HTTP, OpenFeign | Consultar a trilha (`GET /audit-events`) | ADR-010 |
 | `permission-service`, `audit-service` → `config-server` | HTTP, só na subida e só no profile `prod` | Receber endereços e log de SQL | ADR-012 |
-| navegador → `front` → `permission-service` | HTTP: o navegador chama `/api/...` no mesmo endereço do front, e o nginx repassa para `permission-service:8080` sem o prefixo | O CRUD de projetos, sem CORS, porque para o navegador tudo vem do mesmo endereço; é o mesmo papel do proxy do Vite em desenvolvimento | — |
+| navegador → `front` → `permission-service` | HTTP: o navegador chama `/api/...` no mesmo endereço do front, e o nginx repassa para `permission-service:8080` sem o prefixo; o access token vai no cabeçalho `Authorization` e o refresh token num cookie | O painel: o login, a sessão e o CRUD de projetos. Para o navegador é tudo a mesma origem, mas o proxy repassa o `Origin` do navegador e troca o `Host`, então o Spring confere a lista de CORS, e o endereço do front precisa estar nela; é o mesmo papel do proxy do Vite em desenvolvimento | ADR-018 |
+| sistema do cliente → `permission-service` | HTTP, `POST /validate-permission`, com a `ApiKey` no corpo e sem token | Perguntar se um cargo pode acessar uma rota de um projeto; a chave só abre os projetos do próprio dono | ADR-018 |
 
 Os contratos são os DTOs e a mensagem documentados no [`API.md` do `audit-service`](https://github.com/Permission-SaaS/permission_saas_audit/blob/main/docs/API.md). Não há biblioteca compartilhada entre os repositórios: o que os dois lados têm em comum é copiado (ADR-008, "Duplicação consciente").
 
@@ -837,3 +838,80 @@ relatório listou a troca dessas peças como trabalho futuro. A disciplina Full 
   ainda só existe como classe.
 - Os componentes do shadcn/ui vêm com `rounded-md`, `rounded-lg` e `rounded-xl`. Ao instalar cada um,
   essas classes são trocadas por `rounded-xs`, o raio único do branding.
+
+---
+
+## ADR-018: dois esquemas de autenticação — JWT no painel e `ApiKey` na validação de permissão
+
+**Status:** aceito em 16/11/2026, no plano da disciplina de Desenvolvimento Full Stack com React e Spring
+Boot, e implementado no bloco 3, de 09 a 20/12/2026. O HTTPS local com o Caddy (parte D do bloco) ainda
+não entrou.
+
+**Contexto:** até o bloco 3, a API não exigia login. O `clientId` vinha no corpo do `POST /projects` e do
+`POST /subscriptions`, o `GET /clients` listava todos os clientes com o e-mail, e o login do front era
+simulado. O sistema tem dois tipos de quem chama: **pessoas**, no painel, que cadastram projetos, cargos e
+rotas; e **os sistemas dos clientes**, que chamam o `POST /validate-permission` a cada requisição dos
+usuários deles. A `ApiKey` da assinatura já autenticava os sistemas, mas qualquer chave ativa consultava
+qualquer projeto (achado A08 da auditoria).
+
+**Decisão:**
+
+| Quem chama | Credencial | Onde |
+|---|---|---|
+| Pessoa no painel | **Access token JWT** (HS256, 15 minutos, `sub` = id do cliente), no cabeçalho `Authorization: Bearer`; **refresh token** opaco, num cookie | todas as rotas, menos as públicas |
+| Sistema do cliente | **`ApiKey`** no corpo | só o `POST /validate-permission` |
+| Quem lê a documentação | usuário e senha (Basic) | só o Swagger, numa cadeia de filtros própria |
+
+- **O access token** é conferido pelo resource server do Spring Security (`NimbusJwtDecoder`, com o
+  algoritmo fixo); o jjwt saiu do projeto. O segredo vem do `JWT_SECRET`, sem valor padrão no `prod`
+  (ADR-011), e a API não sobe com menos de 32 bytes.
+- **O refresh token** é aleatório (32 bytes), vale 7 dias e só o hash SHA-256 fica no banco. Cada uso o
+  troca por outro da mesma família; um token já usado que volta revoga a família inteira (detecção de
+  reuso). O cookie é `HttpOnly; Secure; SameSite=Strict`, com `Path=/api/auth`. No front, o access token
+  fica só na memória, nunca no `localStorage` (bloco 4).
+- **A regra de dono:** o cliente vem sempre do token, nunca do corpo nem da URL. O painel carrega um
+  projeto só junto com o dono, e o projeto de outro cliente responde **404**, igual a um que não existe. Na
+  validação de permissão, a chave precisa ser do dono do projeto, e a de outro cliente é negada com o mesmo
+  motivo de um projeto inexistente.
+- **Camadas a mais:** bloqueio de 15 minutos depois de 5 senhas erradas (423); a mesma resposta para
+  e-mail inexistente e senha errada; CORS só para as origens listadas, nunca `*`; o `GET /clients` e o
+  `GET /clients/{id}` saíram, e o cliente logado se lê no `GET /auth/me`.
+
+**Por quê:**
+
+- **Dois esquemas, e não o JWT em tudo:** o painel é usado por pessoas, que fazem login e cuja sessão
+  precisa expirar e ser encerrada. O `validate-permission` é chamado por servidores, sem ninguém para fazer
+  login a cada 15 minutos; uma chave de longa duração, revogável na assinatura, é o padrão para chamadas de
+  sistema para sistema.
+- **O resource server, e não um filtro escrito à mão:** ele já confere a assinatura, a validade e o
+  algoritmo, e responde 401 no padrão (`WWW-Authenticate: Bearer`). O filtro próprio repetiria isso com mais
+  chance de erro.
+- **HS256, simétrico:** o mesmo serviço emite e confere o token, então um segredo compartilhado basta. Com
+  vários serviços conferindo tokens, o RS256 (chave privada só no emissor, chave pública para os outros)
+  passaria a valer a pena.
+- **Access curto e refresh longo:** o access token é *stateless*, conferido sem consultar o banco; o preço
+  é não poder revogá-lo antes de vencer, e por isso ele dura 15 minutos. A revogação acontece no refresh,
+  que fica no banco.
+- **SHA-256 no refresh, e não BCrypt como na senha:** o refresh é aleatório e longo demais para ser
+  adivinhado, então um hash rápido basta, e o hash determinístico deixa achar o token com uma consulta no
+  índice.
+- **Cookie `HttpOnly` para o refresh:** um script injetado na página (XSS) não consegue lê-lo; o
+  `SameSite=Strict` impede que outro site o use.
+- **404, e não 403, para o recurso de outro cliente:** o 403 confirmaria que o id existe.
+
+**Consequências:**
+
+- **Breaking change:** o `clientId` saiu do corpo do `POST /projects` e do `POST /subscriptions`, e o
+  `GET /clients` saiu. A coleção do Postman entra pelo `POST /auth/login` e manda o Bearer.
+- **Segredo vazado:** quem tem o `JWT_SECRET` assina um token para qualquer cliente. Trocar o segredo
+  invalida os access tokens, mas não encerra ninguém, porque os refresh tokens seguem valendo; é preciso
+  revogá-los também.
+- **Um access token roubado vale até vencer**, no máximo 15 minutos, mesmo depois do logout.
+- **Ainda fora:** o `GET /audit-events` exige o token, mas não filtra pelos projetos do cliente; o
+  `POST /plans` aceita qualquer cliente logado, porque não existe papel de administrador; o `audit-service`
+  não tem Spring Security e fica fora das portas públicas. Os três estão no `AUDITORIA.md` da disciplina e
+  são trabalho futuro.
+- **O cookie `Secure`** só é mandado em HTTPS. O `localhost` conta como contexto seguro para o navegador;
+  fora dele, o Caddy (parte D do bloco 3) ou o deploy precisam pôr o HTTPS na frente.
+- **Se outro serviço precisar conferir tokens**, o HS256 é revisto num ADR novo, provavelmente para o
+  RS256.
