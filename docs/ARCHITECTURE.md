@@ -9,7 +9,7 @@ O sistema é **um monolito modular mais serviços extraídos dele**, cada aplica
 | [`permission_saas_api`](https://github.com/Permission-SaaS/permission_saas_api) | `permission-service` | 8080 | A aplicação principal: monolito modular com `identity`, `billing`, `project`, `permission` e o cliente de `audit` | [`docs/ARCHITECTURE.md`](https://github.com/Permission-SaaS/permission_saas_api/blob/main/docs/ARCHITECTURE.md) |
 | [`permission_saas_audit`](https://github.com/Permission-SaaS/permission_saas_audit) | `audit-service` | 8081 | A trilha de auditoria, com banco próprio | [`docs/ARCHITECTURE.md`](https://github.com/Permission-SaaS/permission_saas_audit/blob/main/docs/ARCHITECTURE.md) |
 | [`permission_saas_config`](https://github.com/Permission-SaaS/permission_saas_config) | `config-server` | 8888 | O Config Server; os arquivos que ele serve ficam no `config-repo/` daqui | [`README.md`](https://github.com/Permission-SaaS/permission_saas_config#readme) |
-| [`permission_saas_front`](https://github.com/Permission-SaaS/permission_saas_front) | — (serviço `front` no Compose) | 3000 | O front-end: React, TypeScript, Vite e Tailwind CSS (ADR-016), com o CRUD de projetos, o login simulado e as rotas privadas. No Compose, o nginx serve o build e repassa o `/api` ao `permission-service` | [`README.md`](https://github.com/Permission-SaaS/permission_saas_front#readme) |
+| [`permission_saas_front`](https://github.com/Permission-SaaS/permission_saas_front) | — (serviço `front` no Compose) | 3000 | O front-end: React, TypeScript, Vite e Tailwind CSS (ADR-016), com o login e o cadastro (JWT), o CRUD de projetos e as rotas privadas. No Compose, o nginx serve o build e repassa o `/api` ao `permission-service` | [`README.md`](https://github.com/Permission-SaaS/permission_saas_front#readme) |
 
 A extração segue o padrão *Strangler Fig* — uma capacidade de cada vez, começando pela mais desacoplada — em vez de reescrever o monolito inteiro em serviços. O primeiro serviço extraído foi o `audit` (ADR-008 e ADR-010). Desde a etapa 3 da disciplina de microsserviços, o `config-server` serve a configuração de ambiente dos dois serviços no profile `prod` (ADR-011 e ADR-012), e as aplicações sobem juntas pelo Docker Compose, com um banco por serviço e o RabbitMQ.
 
@@ -867,8 +867,10 @@ qualquer projeto (achado A08 da auditoria).
   (ADR-011), e a API não sobe com menos de 32 bytes.
 - **O refresh token** é aleatório (32 bytes), vale 7 dias e só o hash SHA-256 fica no banco. Cada uso o
   troca por outro da mesma família; um token já usado que volta revoga a família inteira (detecção de
-  reuso). O cookie é `HttpOnly; Secure; SameSite=Strict`, com `Path=/api/auth`. No front, o access token
-  fica só na memória, nunca no `localStorage` (bloco 4).
+  reuso). O cookie é `HttpOnly; Secure; SameSite=Strict`, com `Path=/api/auth`. No front (bloco 4), o access
+  token fica só na memória, nunca no `localStorage`, e o F5 recupera a sessão chamando o refresh. As
+  chamadas que recebem 401 juntas dividem um refresh só, e as abas se revezam num Web Lock: dois usos do
+  mesmo refresh token contariam como reuso e derrubariam a sessão.
 - **A regra de dono:** o cliente vem sempre do token, nunca do corpo nem da URL. O painel carrega um
   projeto só junto com o dono, e o projeto de outro cliente responde **404**, igual a um que não existe. Na
   validação de permissão, a chave precisa ser do dono do projeto, e a de outro cliente é negada com o mesmo
