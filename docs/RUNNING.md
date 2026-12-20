@@ -310,8 +310,8 @@ requisição. As pastas rodam de cima para baixo:
 
 | Pasta                              | O que tem                                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `1. Fluxo completo`                | O caminho feliz de ponta a ponta. Cria o cliente, o plano, a ApiKey, o projeto, o cargo e a rota que as pastas seguintes usam: **rode-a primeiro** |
-| `2. permission_saas_api (8080)`    | Uma subpasta por módulo (`shared`, `identity`, `billing`, `permission`, `project`, `audit`), com os endpoints e os casos de erro |
+| `1. Fluxo completo`                | O caminho feliz de ponta a ponta. Cria o cliente, entra com ele (passo `2b`, que guarda o `accessToken`) e cria o plano, a ApiKey, o projeto, o cargo e a rota que as pastas seguintes usam: **rode-a primeiro** |
+| `2. permission_saas_api (8080)`    | Uma subpasta por módulo (`shared`, `identity`, `billing`, `permission`, `project`, `audit`), com os endpoints e os casos de erro. O `identity` tem a sessão inteira de um segundo cliente (login, `/auth/me`, refresh, reuso, logout); o `project` e o `permission` usam esse cliente para mostrar a regra de dono |
 | `3. permission_saas_audit (8081)`  | O `audit-service` chamado direto                                                                  |
 | `4. permission_saas_config (8888)` | A configuração que o Config Server entrega                                                        |
 | `5. RabbitMQ`                      | `Caminho feliz`, `Mensagem invalida vai para a fila de mortas` e `Consumidor fora do ar (manual)` |
@@ -327,6 +327,14 @@ npx newman run docs/postman/permission-saas.postman_collection.json --working-di
 ```
 
 - O `--working-dir` faz o newman achar os CSVs da pasta `6. Spring Batch`.
+- **Autenticação (bloco 3 da Full Stack).** A coleção manda o Bearer `{{accessToken}}` em toda requisição que não
+  diz o contrário; o passo `2b. Entrar (login)` guarda o token, que vale 15 minutos. Num uso manual mais longo no
+  Postman, rode o `2b` de novo. As rotas públicas (cadastro, login, refresh, logout, ping, health, `GET` de planos
+  e `POST /validate-permission`, que se autentica pela ApiKey) e os outros serviços estão com *No Auth*: um token
+  vencido numa rota pública também responderia 401. Nenhum corpo leva `clientId`: o cliente é o do token.
+- **O cookie do refresh vai à mão.** Chamando direto a porta 8080, o caminho é `/auth/refresh`, e o cookie de
+  `Path=/api/auth` não volta sozinho. As requisições de sessão da pasta `identity` leem o `refresh_token` do
+  `Set-Cookie` e o mandam no cabeçalho `Cookie`.
 - A subpasta `Consumidor fora do ar (manual)` fica de fora porque pede parar e religar o `audit-service`
   no meio. O roteiro está na descrição dela.
 - Cada execução cria dados novos (cliente, plano, projeto do fluxo completo) e deixa uma mensagem de teste

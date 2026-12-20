@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Permission SaaS",
-    "description": "Colecao de requisicoes do Permission SaaS, em seis pastas que rodam de cima para baixo:\n\n1. Fluxo completo — o caminho feliz de ponta a ponta. Cria o cliente, o plano, a ApiKey, o projeto, o cargo e a rota que as pastas seguintes usam. Rode-a primeiro.\n2. permission_saas_api (8080) — a aplicacao principal, uma subpasta por modulo (shared, identity, billing, permission, project, audit), com os endpoints e os casos de erro.\n3. permission_saas_audit (8081) — o audit-service chamado direto.\n4. permission_saas_config (8888) — a configuracao que o Config Server entrega.\n5. RabbitMQ — a gravacao da auditoria pela fila: caminho feliz, mensagem invalida indo para a fila de mortas e o consumidor fora do ar (manual).\n6. Spring Batch — a importacao de rotas por CSV, com virgula, com ponto e virgula e com acentos em UTF-8 e Windows-1252, em projetos que a propria pasta cria e remove.\n\nEnderecos: baseUrl (8080), auditBaseUrl (8081), configBaseUrl (8888) e rabbitBaseUrl (15672, painel do RabbitMQ, com rabbitUser e rabbitPassword). As demais variaveis sao preenchidas pelas proprias requisicoes.\n\nRodar sem abrir o Postman, da raiz do guarda-chuva, com a stack no ar. A subpasta 'Consumidor fora do ar (manual)' pede parar e religar o audit-service no meio, entao fica fora; o --working-dir faz o newman achar os CSVs:\n\nnpx newman run docs/postman/permission-saas.postman_collection.json --working-dir docs/postman --folder \"1. Fluxo completo\" --folder \"2. permission_saas_api (8080)\" --folder \"3. permission_saas_audit (8081)\" --folder \"4. permission_saas_config (8888)\" --folder \"Caminho feliz\" --folder \"Mensagem invalida vai para a fila de mortas\" --folder \"6. Spring Batch\"",
+    "description": "Colecao de requisicoes do Permission SaaS, em seis pastas que rodam de cima para baixo:\n\n1. Fluxo completo — o caminho feliz de ponta a ponta. Cria o cliente, o plano, a ApiKey, o projeto, o cargo e a rota que as pastas seguintes usam. Rode-a primeiro.\n2. permission_saas_api (8080) — a aplicacao principal, uma subpasta por modulo (shared, identity, billing, permission, project, audit), com os endpoints e os casos de erro.\n3. permission_saas_audit (8081) — o audit-service chamado direto.\n4. permission_saas_config (8888) — a configuracao que o Config Server entrega.\n5. RabbitMQ — a gravacao da auditoria pela fila: caminho feliz, mensagem invalida indo para a fila de mortas e o consumidor fora do ar (manual).\n6. Spring Batch — a importacao de rotas por CSV, com virgula, com ponto e virgula e com acentos em UTF-8 e Windows-1252, em projetos que a propria pasta cria e remove.\n\nEnderecos: baseUrl (8080), auditBaseUrl (8081), configBaseUrl (8888) e rabbitBaseUrl (15672, painel do RabbitMQ, com rabbitUser e rabbitPassword). As demais variaveis sao preenchidas pelas proprias requisicoes.\n\nAutenticacao (bloco 3 da Full Stack): a colecao manda o Bearer {{accessToken}} em toda requisicao que nao diz o contrario. O passo 2b do Fluxo completo entra com o cliente que o passo 2 cadastrou e guarda o token, que vale 15 minutos: num uso manual mais longo, rode o 2b de novo. As rotas publicas (cadastro, login, refresh, logout, ping, health, GET de planos e a validacao de permissao, que se autentica pela ApiKey) e os outros servicos (8081, 8888 e o painel do RabbitMQ) estao com \"No Auth\": um token vencido numa rota publica responderia 401. Nada leva clientId no corpo: o cliente e sempre o do token.\n\nRodar sem abrir o Postman, da raiz do guarda-chuva, com a stack no ar. A subpasta 'Consumidor fora do ar (manual)' pede parar e religar o audit-service no meio, entao fica fora; o --working-dir faz o newman achar os CSVs:\n\nnpx newman run docs/postman/permission-saas.postman_collection.json --working-dir docs/postman --folder \"1. Fluxo completo\" --folder \"2. permission_saas_api (8080)\" --folder \"3. permission_saas_audit (8081)\" --folder \"4. permission_saas_config (8888)\" --folder \"Caminho feliz\" --folder \"Mensagem invalida vai para a fila de mortas\" --folder \"6. Spring Batch\"",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -104,6 +104,30 @@
     {
       "key": "batchAccentWindowsProjectId",
       "value": ""
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "identityAccessToken",
+      "value": ""
+    },
+    {
+      "key": "identityRefreshToken",
+      "value": ""
+    },
+    {
+      "key": "identityOldRefreshToken",
+      "value": ""
+    },
+    {
+      "key": "identityApiKey",
+      "value": ""
     }
   ],
   "item": [
@@ -124,7 +148,10 @@
                 "ping"
               ]
             },
-            "description": "Verifica se a aplicacao esta no ar."
+            "description": "Verifica se a aplicacao esta no ar.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -150,7 +177,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Jairo Neto\",\n  \"email\": \"jairo.{{$timestamp}}@example.com\",\n  \"rawPassword\": \"secret123\"\n}"
+              "raw": "{\n  \"name\": \"Jairo Neto\",\n  \"email\": \"{{email}}\",\n  \"rawPassword\": \"secret123\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/clients/register",
@@ -162,9 +189,21 @@
                 "register"
               ]
             },
-            "description": "Cria o cliente dono dos projetos."
+            "description": "Cria o cliente dono dos projetos.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('email', 'jairo.' + Date.now() + '@example.com');"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -172,6 +211,52 @@
                 "exec": [
                   "pm.test('201 Created', () => pm.response.to.have.status(201));",
                   "pm.collectionVariables.set('clientId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2b. Entrar (login)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"secret123\"\n}"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Entra com o cliente do passo 2. O access token volta no corpo e a colecao o usa como Bearer em tudo o que vem depois; o refresh token volta no cookie refresh_token."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('token do tipo Bearer, por 15 minutos', () => {",
+                  "    pm.expect(pm.response.json().tokenType).to.eql('Bearer');",
+                  "    pm.expect(pm.response.json().expiresIn).to.eql(900);",
+                  "});",
+                  "pm.collectionVariables.set('accessToken', pm.response.json().accessToken);"
                 ]
               }
             }
@@ -226,7 +311,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"planId\": \"{{planId}}\"\n}"
+              "raw": "{\n  \"planId\": \"{{planId}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/subscriptions",
@@ -263,7 +348,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"name\": \"Portal do Cliente\",\n  \"description\": \"Projeto criado pela colecao\",\n  \"maxRoles\": 5\n}"
+              "raw": "{\n  \"name\": \"Portal do Cliente\",\n  \"description\": \"Projeto criado pela colecao\",\n  \"maxRoles\": 5\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/projects",
@@ -424,7 +509,10 @@
                 "validate-permission"
               ]
             },
-            "description": "Passa pela cadeia de handlers e publica o evento consumido pela auditoria."
+            "description": "Passa pela cadeia de handlers e publica o evento consumido pela auditoria.",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "event": [
             {
@@ -474,6 +562,9 @@
               "path": [
                 "validate-permission"
               ]
+            },
+            "auth": {
+              "type": "noauth"
             }
           }
         },
@@ -512,6 +603,9 @@
               "path": [
                 "validate-permission"
               ]
+            },
+            "auth": {
+              "type": "noauth"
             }
           }
         },
@@ -550,6 +644,9 @@
               "path": [
                 "validate-permission"
               ]
+            },
+            "auth": {
+              "type": "noauth"
             }
           }
         },
@@ -626,6 +723,9 @@
               "path": [
                 "validate-permission"
               ]
+            },
+            "auth": {
+              "type": "noauth"
             }
           }
         },
@@ -669,7 +769,7 @@
           ]
         }
       ],
-      "description": "O caminho feliz de ponta a ponta: cliente, plano, assinatura (ApiKey), projeto, cargo, rota, concessao e as validacoes de permissao, terminando na trilha de auditoria.\n\nRode esta pasta primeiro: ela guarda em variaveis de colecao (clientId, planId, apiKey, projectId, roleId, routeId) os dados que as pastas 2 a 5 usam."
+      "description": "O caminho feliz de ponta a ponta: cliente, plano, assinatura (ApiKey), projeto, cargo, rota, concessao e as validacoes de permissao, terminando na trilha de auditoria.\n\nRode esta pasta primeiro: ela guarda em variaveis de colecao (clientId, accessToken, planId, apiKey, projectId, roleId, routeId) os dados que as pastas 2 a 5 usam."
     },
     {
       "name": "2. permission_saas_api (8080)",
@@ -691,7 +791,10 @@
                     "ping"
                   ]
                 },
-                "description": "Verifica se a aplicacao esta no ar."
+                "description": "Verifica se a aplicacao esta no ar.",
+                "auth": {
+                  "type": "noauth"
+                }
               },
               "event": [
                 {
@@ -719,6 +822,9 @@
                     "actuator",
                     "health"
                   ]
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -763,6 +869,9 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Ana Silva\",\n  \"email\": \"{{identityEmail}}\",\n  \"rawPassword\": \"secret123\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -810,6 +919,9 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Ana Silva\",\n  \"email\": \"{{identityEmail}}\",\n  \"rawPassword\": \"secret123\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -825,18 +937,31 @@
               ]
             },
             {
-              "name": "Listar clientes",
+              "name": "200 — entrar com o cliente registrado",
               "request": {
-                "method": "GET",
-                "header": [],
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
                 "url": {
-                  "raw": "{{baseUrl}}/clients",
+                  "raw": "{{baseUrl}}/auth/login",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
-                    "clients"
+                    "auth",
+                    "login"
                   ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{identityEmail}}\",\n  \"password\": \"secret123\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -846,9 +971,100 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200 OK', () => pm.response.to.have.status(200));",
-                      "pm.test('inclui o cliente registrado', () => {",
-                      "    const ids = pm.response.json().map(c => c.id);",
-                      "    pm.expect(ids).to.include(pm.collectionVariables.get('identityClientId'));",
+                      "pm.collectionVariables.set('identityAccessToken', pm.response.json().accessToken);",
+                      "const setCookie = pm.response.headers.get('Set-Cookie') || '';",
+                      "const refresh = setCookie.match(/refresh_token=([^;]+)/);",
+                      "pm.test('grava o refresh token no cookie', () => pm.expect(refresh).to.be.ok);",
+                      "pm.test('cookie HttpOnly, Secure e SameSite=Strict', () => {",
+                      "    pm.expect(setCookie).to.include('HttpOnly');",
+                      "    pm.expect(setCookie).to.include('Secure');",
+                      "    pm.expect(setCookie).to.include('SameSite=Strict');",
+                      "});",
+                      "if (refresh) { pm.collectionVariables.set('identityRefreshToken', refresh[1]); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 — senha errada",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{identityEmail}}\",\n  \"password\": \"wrong-password\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "A mesma resposta de um e-mail que nao existe: o login nao revela quais e-mails estao cadastrados."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                      "pm.test('mensagem generica', () => pm.expect(pm.response.json().message).to.eql('Invalid e-mail or password'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 — quem sou eu (GET /auth/me)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "me"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{identityAccessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "O cliente logado le a si mesmo. Substitui o GET /clients/{id}, que saiu no bloco 3: com ele, qualquer cliente logado lia o e-mail de todos os outros."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('e o dono do token', () => {",
+                      "    pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('identityClientId'));",
+                      "    pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('identityEmail'));",
                       "});"
                     ]
                   }
@@ -856,19 +1072,162 @@
               ]
             },
             {
-              "name": "Obter cliente por id",
+              "name": "200 — renovar a sessao (refresh)",
               "request": {
-                "method": "GET",
-                "header": [],
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Cookie",
+                    "value": "refresh_token={{identityRefreshToken}}"
+                  }
+                ],
                 "url": {
-                  "raw": "{{baseUrl}}/clients/{{identityClientId}}",
+                  "raw": "{{baseUrl}}/auth/refresh",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
-                    "clients",
-                    "{{identityClientId}}"
+                    "auth",
+                    "refresh"
                   ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Chamando direto na 8080 o caminho e /auth/refresh, e o cookie de Path=/api/auth nao volta sozinho: vai a mao, no cabecalho Cookie. Pelo front, o navegador manda o cookie sozinho."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('identityOldRefreshToken', pm.collectionVariables.get('identityRefreshToken'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                      "pm.collectionVariables.set('identityAccessToken', pm.response.json().accessToken);",
+                      "const setCookie = pm.response.headers.get('Set-Cookie') || '';",
+                      "const refresh = setCookie.match(/refresh_token=([^;]+)/);",
+                      "pm.test('grava o refresh token no cookie', () => pm.expect(refresh).to.be.ok);",
+                      "pm.test('cookie HttpOnly, Secure e SameSite=Strict', () => {",
+                      "    pm.expect(setCookie).to.include('HttpOnly');",
+                      "    pm.expect(setCookie).to.include('Secure');",
+                      "    pm.expect(setCookie).to.include('SameSite=Strict');",
+                      "});",
+                      "if (refresh) { pm.collectionVariables.set('identityRefreshToken', refresh[1]); }",
+                      "pm.test('o refresh foi trocado por outro', () => pm.expect(pm.collectionVariables.get('identityRefreshToken')).to.not.eql(pm.collectionVariables.get('identityOldRefreshToken')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 — reusar o refresh antigo revoga a familia",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Cookie",
+                    "value": "refresh_token={{identityOldRefreshToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Um refresh ja usado que volta foi copiado, ou e uma copia velha do dono. A API nao sabe qual dos dois e revoga a sessao inteira."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 — o refresh novo caiu junto",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Cookie",
+                    "value": "refresh_token={{identityRefreshToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "O refresh que o passo de renovacao acabou de entregar era da mesma familia e foi revogado pelo reuso. O access token continua valendo ate vencer: ele nao e consultado no banco."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 — entrar de novo",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{identityEmail}}\",\n  \"password\": \"secret123\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -878,26 +1237,43 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200 OK', () => pm.response.to.have.status(200));",
-                      "pm.test('e o cliente registrado', () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('identityEmail')));"
+                      "pm.collectionVariables.set('identityAccessToken', pm.response.json().accessToken);",
+                      "const setCookie = pm.response.headers.get('Set-Cookie') || '';",
+                      "const refresh = setCookie.match(/refresh_token=([^;]+)/);",
+                      "pm.test('grava o refresh token no cookie', () => pm.expect(refresh).to.be.ok);",
+                      "pm.test('cookie HttpOnly, Secure e SameSite=Strict', () => {",
+                      "    pm.expect(setCookie).to.include('HttpOnly');",
+                      "    pm.expect(setCookie).to.include('Secure');",
+                      "    pm.expect(setCookie).to.include('SameSite=Strict');",
+                      "});",
+                      "if (refresh) { pm.collectionVariables.set('identityRefreshToken', refresh[1]); }"
                     ]
                   }
                 }
               ]
             },
             {
-              "name": "404 — cliente inexistente",
+              "name": "204 — sair (logout)",
               "request": {
-                "method": "GET",
-                "header": [],
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Cookie",
+                    "value": "refresh_token={{identityRefreshToken}}"
+                  }
+                ],
                 "url": {
-                  "raw": "{{baseUrl}}/clients/99999999-9999-9999-9999-999999999999",
+                  "raw": "{{baseUrl}}/auth/logout",
                   "host": [
                     "{{baseUrl}}"
                   ],
                   "path": [
-                    "clients",
-                    "99999999-9999-9999-9999-999999999999"
+                    "auth",
+                    "logout"
                   ]
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -906,7 +1282,44 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                      "pm.test('204 No Content', () => pm.response.to.have.status(204));",
+                      "pm.test('apaga o cookie', () => pm.expect(pm.response.headers.get('Set-Cookie')).to.include('Max-Age=0'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "401 — refresh depois do logout",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Cookie",
+                    "value": "refresh_token={{identityRefreshToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/auth/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "refresh"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
                     ]
                   }
                 }
@@ -968,6 +1381,9 @@
                   "path": [
                     "plans"
                   ]
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -1000,6 +1416,9 @@
                     "plans",
                     "{{billingPlanId}}"
                   ]
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -1029,6 +1448,9 @@
                     "plans",
                     "99999999-9999-9999-9999-999999999999"
                   ]
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -1064,7 +1486,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"planId\": \"{{planId}}\"\n}"
+                  "raw": "{\n  \"planId\": \"{{planId}}\"\n}"
                 },
                 "description": "O cliente do Fluxo completo ja tem assinatura ativa neste plano. A assinatura que da certo (201, gera a ApiKey) esta no Fluxo completo: repeti-la aqui com outro plano trocaria o plano e revogaria a ApiKey que as outras pastas usam."
               },
@@ -1109,7 +1531,10 @@
                     "validate-permission"
                   ]
                 },
-                "description": "Passa pela cadeia de handlers e publica o evento consumido pela auditoria."
+                "description": "Passa pela cadeia de handlers e publica o evento consumido pela auditoria.",
+                "auth": {
+                  "type": "noauth"
+                }
               },
               "event": [
                 {
@@ -1159,6 +1584,9 @@
                   "path": [
                     "validate-permission"
                   ]
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               }
             },
@@ -1184,6 +1612,9 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"apiKey\": \"{{apiKey}}\",\n  \"projectId\": \"{{projectId}}\",\n  \"httpMethod\": \"GET\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -1197,6 +1628,98 @@
                       "    const message = pm.response.json().message;",
                       "    pm.expect(message).to.include('role');",
                       "    pm.expect(message).to.include('route');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Setup — o outro cliente assina um plano",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/subscriptions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "subscriptions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"planId\": \"{{planId}}\"\n}"
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{identityAccessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "O cliente da pasta identity ganha uma ApiKey propria, para a requisicao seguinte."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('identityApiKey', pm.response.json().apiKey);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "200 — negado (ApiKey de outro cliente)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/validate-permission",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "validate-permission"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"apiKey\": \"{{identityApiKey}}\",\n  \"projectId\": \"{{projectId}}\",\n  \"role\": \"ADMIN\",\n  \"httpMethod\": \"GET\",\n  \"route\": \"/orders\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "A chave e valida, mas o projeto e do cliente do Fluxo completo. A resposta e a mesma de um projeto que nao existe, para nao confirmar que o projeto de outro cliente existe (A08)."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('negado como projeto inexistente', () => {",
+                      "    pm.expect(pm.response.json().granted).to.eql(false);",
+                      "    pm.expect(pm.response.json().reason).to.eql('project not found or inactive');",
                       "});"
                     ]
                   }
@@ -1224,7 +1747,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"name\": \"Projeto dos erros\",\n  \"description\": \"Usado pelos casos 409\",\n  \"maxRoles\": 1\n}"
+                      "raw": "{\n  \"name\": \"Projeto dos erros\",\n  \"description\": \"Usado pelos casos 409\",\n  \"maxRoles\": 1\n}"
                     },
                     "url": {
                       "raw": "{{baseUrl}}/projects",
@@ -1391,7 +1914,7 @@
                     ],
                     "body": {
                       "mode": "raw",
-                      "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"maxRoles\": 0\n}"
+                      "raw": "{\n  \"maxRoles\": 0\n}"
                     },
                     "url": {
                       "raw": "{{baseUrl}}/projects",
@@ -1568,6 +2091,78 @@
                         "exec": [
                           "pm.test('415 Unsupported Media Type', () => pm.response.to.have.status(415));",
                           "pm.test('nao vira 500', () => pm.expect(pm.response.code).to.be.below(500));"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "401 — sem token",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects"
+                      ]
+                    },
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                          "pm.test('pede o Bearer', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.include('Bearer'));",
+                          "pm.test('mensagem', () => pm.expect(pm.response.json().message).to.eql('Authentication required'));"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "404 — projeto de outro cliente",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/{{projectId}}",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "{{projectId}}"
+                      ]
+                    },
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{identityAccessToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "O cliente da pasta identity pede o projeto do Fluxo completo. A resposta e a mesma de um id que nao existe: a API nao revela que o id existe."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                          "pm.test('mesma mensagem de um id desconhecido', () => pm.expect(pm.response.json().message).to.eql('Project not found: ' + pm.collectionVariables.get('projectId')));"
                         ]
                       }
                     }
@@ -2865,7 +3460,10 @@
           "description": "O audit-service chamado direto, sem passar pela aplicacao principal."
         }
       ],
-      "description": "O servico de auditoria (audit-service). A gravacao pela fila esta na pasta 5. RabbitMQ."
+      "description": "O servico de auditoria (audit-service). A gravacao pela fila esta na pasta 5. RabbitMQ.",
+      "auth": {
+        "type": "noauth"
+      }
     },
     {
       "name": "4. permission_saas_config (8888)",
@@ -2942,7 +3540,10 @@
           "description": "Cada resposta lista as fontes (propertySources) que o servico recebe no profile prod, da mais especifica para a mais geral."
         }
       ],
-      "description": "O Config Server, servindo os arquivos de config-repo/ do repositorio guarda-chuva. Para ver uma mudanca valer: edite um arquivo de config-repo/ e rode docker compose restart <servico>."
+      "description": "O Config Server, servindo os arquivos de config-repo/ do repositorio guarda-chuva. Para ver uma mudanca valer: edite um arquivo de config-repo/ e rode docker compose restart <servico>.",
+      "auth": {
+        "type": "noauth"
+      }
     },
     {
       "name": "5. RabbitMQ",
@@ -2972,6 +3573,9 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"apiKey\": \"{{apiKey}}\",\n  \"projectId\": \"{{projectId}}\",\n  \"role\": \"ADMIN\",\n  \"httpMethod\": \"GET\",\n  \"route\": \"/users\"\n}"
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -3018,6 +3622,9 @@
                       "value": "{{rabbitStartedAt}}"
                     }
                   ]
+                },
+                "auth": {
+                  "type": "noauth"
                 }
               },
               "event": [
@@ -3307,7 +3914,10 @@
                     "validate-permission"
                   ]
                 },
-                "description": "Com o audit-service parado. A validacao de permissao nao espera a auditoria: responde 200 e publica a mensagem na fila audit.events, onde ela fica esperando o consumidor."
+                "description": "Com o audit-service parado. A validacao de permissao nao espera a auditoria: responde 200 e publica a mensagem na fila audit.events, onde ela fica esperando o consumidor.",
+                "auth": {
+                  "type": "noauth"
+                }
               }
             },
             {
@@ -3557,7 +4167,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"name\": \"Importacao CSV com virgula\",\n  \"description\": \"Criado e removido pela pasta Spring Batch\",\n  \"maxRoles\": 5\n}"
+              "raw": "{\n  \"name\": \"Importacao CSV com virgula\",\n  \"description\": \"Criado e removido pela pasta Spring Batch\",\n  \"maxRoles\": 5\n}"
             }
           },
           "event": [
@@ -3764,7 +4374,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"name\": \"Importacao CSV com ponto e virgula\",\n  \"description\": \"Criado e removido pela pasta Spring Batch\",\n  \"maxRoles\": 5\n}"
+              "raw": "{\n  \"name\": \"Importacao CSV com ponto e virgula\",\n  \"description\": \"Criado e removido pela pasta Spring Batch\",\n  \"maxRoles\": 5\n}"
             }
           },
           "event": [
@@ -3971,7 +4581,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"name\": \"Importacao CSV com acentos (UTF-8)\",\n  \"description\": \"Criado e removido pela pasta Spring Batch\",\n  \"maxRoles\": 5\n}"
+              "raw": "{\n  \"name\": \"Importacao CSV com acentos (UTF-8)\",\n  \"description\": \"Criado e removido pela pasta Spring Batch\",\n  \"maxRoles\": 5\n}"
             }
           },
           "event": [
@@ -4092,7 +4702,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"name\": \"Importacao CSV com acentos (Windows-1252)\",\n  \"description\": \"Criado e removido pela pasta Spring Batch\",\n  \"maxRoles\": 5\n}"
+              "raw": "{\n  \"name\": \"Importacao CSV com acentos (Windows-1252)\",\n  \"description\": \"Criado e removido pela pasta Spring Batch\",\n  \"maxRoles\": 5\n}"
             }
           },
           "event": [
@@ -4309,7 +4919,17 @@
           ]
         }
       ],
-      "description": "Importacao de rotas por CSV (ADR-014), em dois projetos que a propria pasta cria e remove: roda quantas vezes quiser, em qualquer ordem depois do Fluxo completo (que fornece o clientId).\n\nOs arquivos estao em docs/postman/ do repositorio guarda-chuva: rotas-exemplo.csv (virgula) e rotas-exemplo-ponto-e-virgula.csv. Cada um tem 16 linhas: 12 validas e 4 que o processor descarta (metodo HTTP invalido, linha sem path, rota repetida no arquivo e GET /users, ja cadastrada pelo setup).\n\nOs passos 7 a 10 conferem o encoding com rotas-exemplo-com-acentos.csv (UTF-8) e rotas-exemplo-com-acentos-windows-1252.csv (o mesmo conteudo, como o Excel salva no Windows): os nomes com acento precisam chegar iguais nos dois.\n\nArquivo: no Postman, se o campo 'file' aparecer sem arquivo, selecione o CSV em docs/postman/. No newman, use --working-dir docs/postman.\n\nCada execucao fica registrada nas tabelas do Spring Batch: docker compose exec postgres psql -U saas -d permissions_saas -c \"select * from batch_step_execution\""
+      "description": "Importacao de rotas por CSV (ADR-014), em dois projetos que a propria pasta cria e remove: roda quantas vezes quiser, em qualquer ordem depois do Fluxo completo (que fornece o accessToken).\n\nOs arquivos estao em docs/postman/ do repositorio guarda-chuva: rotas-exemplo.csv (virgula) e rotas-exemplo-ponto-e-virgula.csv. Cada um tem 16 linhas: 12 validas e 4 que o processor descarta (metodo HTTP invalido, linha sem path, rota repetida no arquivo e GET /users, ja cadastrada pelo setup).\n\nOs passos 7 a 10 conferem o encoding com rotas-exemplo-com-acentos.csv (UTF-8) e rotas-exemplo-com-acentos-windows-1252.csv (o mesmo conteudo, como o Excel salva no Windows): os nomes com acento precisam chegar iguais nos dois.\n\nArquivo: no Postman, se o campo 'file' aparecer sem arquivo, selecione o CSV em docs/postman/. No newman, use --working-dir docs/postman.\n\nCada execucao fica registrada nas tabelas do Spring Batch: docker compose exec postgres psql -U saas -d permissions_saas -c \"select * from batch_step_execution\""
     }
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  }
 }
