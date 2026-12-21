@@ -128,6 +128,14 @@
     {
       "key": "identityApiKey",
       "value": ""
+    },
+    {
+      "key": "exportedProject",
+      "value": ""
+    },
+    {
+      "key": "importedProjectId",
+      "value": ""
     }
   ],
   "item": [
@@ -2746,6 +2754,337 @@
                 }
               ],
               "description": "Quais rotas cada cargo pode acessar, com historico de concessao e revogacao. Usa o projeto, o cargo e a rota do Fluxo completo."
+            },
+            {
+              "name": "export-import",
+              "description": "Export e import do projeto em JSON (Full Stack, bloco 5). Exporta o projeto do Fluxo completo, importa o arquivo como um projeto novo, confere que os dois arquivos batem e remove o importado no fim. Os casos de erro mostram a validacao do arquivo, o limite de 1 MB e a regra de dono.",
+              "item": [
+                {
+                  "name": "200 — exportar o projeto",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/{{projectId}}/export",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "{{projectId}}",
+                        "export"
+                      ]
+                    },
+                    "description": "O arquivo do projeto do Fluxo completo. Fica guardado em {{exportedProject}} para o import da requisicao seguinte."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                          "pm.test('vem como anexo .json', () => {",
+                          "  const disposition = pm.response.headers.get('Content-Disposition');",
+                          "  pm.expect(disposition).to.include('attachment');",
+                          "  pm.expect(disposition).to.match(/filename=\"[^\"]+\\.json\"/);",
+                          "});",
+                          "const file = pm.response.json();",
+                          "pm.test('formato e versao', () => {",
+                          "  pm.expect(file.format).to.eql('permission-saas/project');",
+                          "  pm.expect(file.version).to.eql(1);",
+                          "});",
+                          "pm.test('sem ids e sem dono', () => {",
+                          "  const text = pm.response.text();",
+                          "  pm.expect(text).to.not.include('\"id\"');",
+                          "  pm.expect(text).to.not.include('clientId');",
+                          "});",
+                          "pm.test('leva as rotas e os cargos', () => {",
+                          "  pm.expect(file.routes).to.be.an('array').that.is.not.empty;",
+                          "  pm.expect(file.roles).to.be.an('array').that.is.not.empty;",
+                          "});",
+                          "pm.collectionVariables.set('exportedProject', pm.response.text());"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "201 — importar o arquivo exportado",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/import",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "import"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{{exportedProject}}"
+                    },
+                    "description": "Manda de volta o arquivo da requisicao anterior. O import sempre cria um projeto novo, do cliente do token."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                          "const project = pm.response.json();",
+                          "const exported = JSON.parse(pm.collectionVariables.get('exportedProject'));",
+                          "pm.test('projeto novo, com o nome do arquivo', () => {",
+                          "  pm.expect(project.id).to.not.eql(pm.collectionVariables.get('projectId'));",
+                          "  pm.expect(project.name).to.eql(exported.name);",
+                          "});",
+                          "pm.test('Location aponta o projeto novo', () => pm.expect(pm.response.headers.get('Location')).to.match(new RegExp('/projects/' + project.id + '$')));",
+                          "pm.collectionVariables.set('importedProjectId', project.id);"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "Exportar o importado da o mesmo arquivo",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/{{importedProjectId}}/export",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "{{importedProjectId}}",
+                        "export"
+                      ]
+                    },
+                    "description": "A ida e a volta: o arquivo do projeto importado so difere do original no exportedAt, porque as rotas e os cargos saem ordenados."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                          "const withoutDate = (file) => { const { exportedAt, ...rest } = file; return rest; };",
+                          "pm.test('mesmos dados, rotas, cargos e concessoes', () => {",
+                          "  const original = JSON.parse(pm.collectionVariables.get('exportedProject'));",
+                          "  pm.expect(withoutDate(pm.response.json())).to.eql(withoutDate(original));",
+                          "});"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "400 — concessao para uma rota fora do arquivo",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/import",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "import"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"format\": \"permission-saas/project\",\n  \"version\": 1,\n  \"name\": \"Arquivo com concessao solta\",\n  \"maxRoles\": 2,\n  \"routes\": [\n    {\n      \"name\": \"Listar pedidos\",\n      \"httpMethod\": \"GET\",\n      \"path\": \"/orders\"\n    }\n  ],\n  \"roles\": [\n    {\n      \"name\": \"Atendente\",\n      \"grants\": [\n        {\n          \"httpMethod\": \"DELETE\",\n          \"path\": \"/orders\"\n        }\n      ]\n    }\n  ]\n}"
+                    },
+                    "description": "O cargo concede DELETE /orders, mas o arquivo so tem GET /orders. Nada e gravado: o projeto so vai para o banco no fim do import."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                          "pm.test('diz qual concessao', () => pm.expect(pm.response.json().message).to.include(\"grants DELETE /orders, which is not one of the file's routes\"));"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "413 — arquivo acima de 1 MB",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/import",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "import"
+                      ]
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{{bigProjectFile}}"
+                    },
+                    "description": "O corpo e montado no pre-request com 1,1 MB. O limite vem de app.project-import.max-size."
+                  },
+                  "event": [
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "// A valid file padded past 1 MB: the API refuses it by the Content-Length, before reading the body.",
+                          "pm.variables.set('bigProjectFile', JSON.stringify({",
+                          "  format: 'permission-saas/project', version: 1, name: 'Arquivo grande', maxRoles: 1,",
+                          "  description: 'x'.repeat(1100000), routes: [], roles: [],",
+                          "}));"
+                        ]
+                      }
+                    },
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('413 Content Too Large', () => pm.response.to.have.status(413));"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "401 — exportar sem token",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/{{projectId}}/export",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "{{projectId}}",
+                        "export"
+                      ]
+                    },
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                          "pm.test('pede o Bearer', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.include('Bearer'));"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "404 — exportar o projeto de outro cliente",
+                  "request": {
+                    "method": "GET",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/{{projectId}}/export",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "{{projectId}}",
+                        "export"
+                      ]
+                    },
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{identityAccessToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "O cliente da pasta identity pede o export do projeto do Fluxo completo: a regra de dono vale tambem para o arquivo."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                          "pm.test('mesma mensagem de um id desconhecido', () => pm.expect(pm.response.json().message).to.eql('Project not found: ' + pm.collectionVariables.get('projectId')));"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "204 — remover definitivamente o projeto importado",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [],
+                    "url": {
+                      "raw": "{{baseUrl}}/projects/{{importedProjectId}}/purge",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "projects",
+                        "{{importedProjectId}}",
+                        "purge"
+                      ]
+                    },
+                    "description": "Limpeza: tira do banco o projeto criado pelo import."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
             },
             {
               "name": "exclusao",
