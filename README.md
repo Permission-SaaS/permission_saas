@@ -459,6 +459,7 @@ distinguir o que já existia do que foi construído em cada momento.
 | [Desenvolvimento de aplicações Java com Spring Boot](docs/desenvolvimento_de_aplicacoes_java_com_spring_boot/PLAN.md) | até 31/08/2026 | Módulos `project` e `audit`, CRUD REST completo, relacionamentos e herança JPA, leitura de arquivos texto | tags `etapa-1` … `etapa-4` |
 | [Arquiteturas avançadas de software com microsserviços e Spring Framework](docs/arquiteturas_avancadas_de_software_com_microsservicos_e_spring_framework/PLAN.md) | até 05/10/2026 | `audit` extraído como serviço independente, OpenFeign, Config Server, banco por serviço, RabbitMQ e Spring Batch | tags `arq-etapa-1` … `arq-etapa-4` |
 | [Desenvolvimento de aplicações interativas com React](docs/desenvolvimento_de_aplicacoes_interativas_com_react/PLAN.md) | até 14/11/2026 | O `permission_saas_front`: CRUD de projetos com React Query, login simulado com a sessão no Redux, rota privada, Context API, hooks próprios e um error boundary em classe | tag `react-entrega` e o [relatório](docs/desenvolvimento_de_aplicacoes_interativas_com_react/ENTREGA.md) |
+| [Desenvolvimento Full Stack com React e Spring Boot](docs/desenvolvimento_full_stack_com_react_e_spring_boot/PLAN.md) | até 21/12/2026 | Login com JWT (access e refresh token), regra de dono nos projetos, bloqueio de login, CORS, export e import do projeto em JSON, testes com Testcontainers, CI com GitHub Actions, Dockerfile do front, HTTPS local com o Caddy e o front refeito a partir do mockup | tag `fullstack-entrega` e a [entrega](docs/desenvolvimento_full_stack_com_react_e_spring_boot/ENTREGA.md) |
 
 As tags desta disciplina usam o prefixo `arq-` porque `etapa-1` … `etapa-4` já
 apontam para a evidência da disciplina anterior e não podem ser movidas.
@@ -500,21 +501,22 @@ listada em [Evolução](#evolução).
 
 ## Uso de IA
 
-Esta seção cobre a última disciplina entregue, **Desenvolvimento de aplicações interativas com React**, que
-seguiu a política de IA "sinal amarelo": a IA pode explicar conceitos, sugerir organização, gerar
-trechos pontuais de código, corrigir erros e apoiar formulários, chamadas à API e gerenciamento de
-estado, sempre citada. Usei o **Claude Code**, da Anthropic, no terminal e no VS Code, como um
-professor particular: eu queria reaprender React até conseguir construir sozinho.
+Esta seção cobre a última disciplina entregue, **Desenvolvimento Full Stack com React e Spring Boot**, que
+seguiu a política de IA "sinal amarelo": a IA pode explicar conceitos, sugerir arquitetura, gerar ou
+completar trechos de código, corrigir erros, refatorar, integrar o front e o back, escrever testes e
+documentação e configurar o ambiente, o Docker e o deploy, sempre citada. Usei o **Claude Code**, da
+Anthropic, no terminal e no VS Code.
 
 | Parte | Como foi feito |
 | ----- | -------------- |
-| Conceitos | Cada passo começou com a explicação do conceito, com analogias com o Java e um exemplo fora do projeto: o modelo de render, o React Router, o error boundary, a Context API, o `fetch`, o React Query, os formulários e o Redux |
-| Código do front | Os componentes, os hooks, o `httpClient`, o slice do Redux e a rota privada foram meus. Desde 28/10, para caber no prazo, a IA escreveu a parte estrutural (os tipos da API, as funções de chamada, as chaves do cache e a configuração do React Query e do Redux) e, a meu pedido, trechos pontuais, como componentes visuais e regras de validação |
-| Revisão | A IA revisou cada passo, apontando o bug e o porquê, e revisou as minhas previsões nos experimentos |
-| Testes e documentação | A IA conferiu os fluxos num Chrome sem tela, tirou os prints, manteve as convenções no `docs/ARCHITECTURE.md` do front e redigiu o rascunho do relatório, que revisei |
+| Plano e decisões | A IA confrontou o enunciado com a rubrica, conduziu as decisões num jogo de perguntas e montou o plano a partir das minhas respostas |
+| Conceitos | Cada bloco começou com o conceito e um exemplo fora do projeto: Docker, CI, JWT e refresh token, CORS, HTTPS com o Caddy |
+| Infraestrutura | O Dockerfile do front, o serviço no Compose, os workflows de CI e o Caddy foram meus, com a revisão da IA; o `nginx.conf` foi da IA, a meu pedido |
+| Código | Até 17/12, a IA escreveu as partes que eu já dominava e eu as de aprendizado; para caber no prazo, a partir de 17/12 ela escreveu o código que faltava, em commits pequenos, e eu revisei e questionei cada um antes do commit |
+| Auditoria, testes e documentação | A IA fez a auditoria de código (`AUDITORIA.md`), escreveu os testes com Testcontainers e a coleção do Postman, manteve os docs, tirou os prints e redigiu o `ENTREGA.md`, que revisei |
 
 O registro completo, por data, está na seção "Uso de IA" do
-[`PLAN.md` da disciplina](docs/desenvolvimento_de_aplicacoes_interativas_com_react/PLAN.md). O das
+[`PLAN.md` da disciplina](docs/desenvolvimento_full_stack_com_react_e_spring_boot/PLAN.md). O das
 disciplinas anteriores continua nas respectivas pastas em `docs/` e nas tags de cada entrega.
 
 ---
