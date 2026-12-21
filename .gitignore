@@ -80,3 +80,5 @@ Thumbs.db
 *.zip
 *.tar.gz
 *.rar
+# Caddy local root certificate, exported to trust it in the browser
+caddy-root.crt

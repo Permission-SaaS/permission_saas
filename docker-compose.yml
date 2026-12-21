@@ -54,7 +54,11 @@ services:
     volumes:
       - ./config-repo:/config-repo:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:8888/actuator/health || exit 1"]
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q --spider http://localhost:8888/actuator/health || exit 1",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -81,7 +85,11 @@ services:
     volumes:
       - audit_logs:/app/logs
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:8081/actuator/health || exit 1"]
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q --spider http://localhost:8081/actuator/health || exit 1",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -111,13 +119,28 @@ services:
       SWAGGER_USERNAME: ${SWAGGER_USERNAME}
       SWAGGER_PASSWORD: ${SWAGGER_PASSWORD}
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health || exit 1"]
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q --spider http://localhost:8080/actuator/health || exit 1",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
     ports:
       - "8080:8080"
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports:
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      front:
+        condition: service_healthy
 
   front:
     build:
@@ -140,3 +163,4 @@ volumes:
   audit_pgdata:
   audit_logs:
   rabbitmq_data:
+  caddy_data:

@@ -9,10 +9,12 @@ audit:
   service:
     url: http://audit-service:8081
 
-# The exception to "never localhost": a CORS origin is the address the browser sees, here
-# the front container published on port 3000. nginx forwards the Origin header, so Spring
-# checks it.
+# The exception to "never localhost": a CORS origin is the address the browser sees. Two
+# here: the front container published on port 3000, and https://localhost, the Caddy in
+# front of it (HTTPS on 443). Caddy and nginx forward the Origin header untouched, so
+# Spring checks it against this list.
 app:
   cors:
     allowed-origins:
       - http://localhost:3000
+      - https://localhost

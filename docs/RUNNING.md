@@ -33,7 +33,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Sobem sete containers, na rede que o Compose cria para o projeto:
+Sobem oito containers, na rede que o Compose cria para o projeto:
 
 | Container            | Imagem                          | Porta na máquina            | Fala com                                                    |
 | -------------------- | ------------------------------- | --------------------------- | ----------------------------------------------------------- |
@@ -44,11 +44,12 @@ Sobem sete containers, na rede que o Compose cria para o projeto:
 | `audit-postgres`     | `postgres:16`                   | 5433                        | —                                                           |
 | `rabbitmq`           | `rabbitmq:4-management`         | 5672 · 15672 (painel)       | —                                                           |
 | `front`              | `permission_saas_front/Dockerfile`  | 3000                    | `permission-service:8080` (o nginx repassa o `/api`)        |
+| `caddy`              | `caddy:2.11.9-alpine`           | 443                         | `front:80` (o HTTPS termina nele)                           |
 
 ### Desenvolvimento e versão de servidor
 
-A configuração fica em dois arquivos. O `docker-compose.yml` tem o que um servidor publicaria: só a 3000
-(o front) e a 8080 (a API que os sistemas dos clientes chamam). O `docker-compose.override.yml` tem o que
+A configuração fica em dois arquivos. O `docker-compose.yml` tem o que um servidor publicaria: a 443 (o
+Caddy, com HTTPS), a 3000 (o front) e a 8080 (a API que os sistemas dos clientes chamam). O `docker-compose.override.yml` tem o que
 só serve para desenvolver: as outras portas da tabela, o debug remoto (`JAVA_TOOL_OPTIONS` e as portas
 5005 e 5006) e o live reload (`develop.watch`).
 
@@ -93,8 +94,39 @@ docker compose config                               # o resultado da junção, p
 curl http://localhost:8080/ping                  # pong
 curl http://localhost:8081/actuator/health       # {"status":"UP",...}
 curl http://localhost:3000/api/ping              # pong, pelo nginx do front
-docker compose ps                                # os sete como "healthy"
+docker compose ps                                # os sete como "healthy" e o caddy "Up"
+curl -kI https://localhost/                      # HTTPS pelo Caddy, com os cabeçalhos de segurança
 ```
+
+### HTTPS local com o Caddy
+
+O `caddy` fica na frente do front (bloco 3 da Full Stack): recebe na 443, fala HTTPS com o navegador e
+repassa para o `front:80` por dentro da rede do Compose; o nginx continua repassando o `/api` para a API.
+A configuração é o `Caddyfile` da raiz:
+
+- `tls internal`: o Caddy cria uma **autoridade certificadora local** e emite com ela o certificado do
+  `localhost`. A criptografia é a mesma de um certificado de verdade (TLS 1.3), mas o navegador e o `curl`
+  não conhecem essa autoridade, então avisam. A autoridade fica no volume `caddy_data`, para não mudar a
+  cada container novo.
+- Os cabeçalhos de segurança em toda resposta: `Strict-Transport-Security` (HSTS), `X-Content-Type-Options:
+  nosniff`, `X-Frame-Options: DENY` e `Referrer-Policy: strict-origin-when-cross-origin`.
+- O CORS da API aceita a origem `https://localhost` (`config-repo/permission-service-prod.yml`), além da
+  `http://localhost:3000`. Depois de mudar a lista, reinicie o `permission-service`, que a lê ao subir.
+- Só a 443 é publicada: o redirecionamento de `http` para `https` precisaria da 80, que pode estar ocupada
+  na máquina. As portas 3000 e 8080 continuam publicadas por enquanto; o deploy decide depois.
+- No deploy, o mesmo `Caddyfile` serve trocando o `localhost` pelo domínio e tirando o `tls internal`: o
+  Caddy pede o certificado ao Let's Encrypt sozinho.
+
+**Para o navegador parar de avisar**, confie na autoridade local. É uma mudança de segurança da sua
+máquina, então é opcional, e só vale para este computador:
+
+```bash
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
+```
+
+No Chrome: Configurações → Privacidade e segurança → Segurança → Gerenciar certificados → Autoridades →
+Importar o `caddy-root.crt`, marcando "confiar para identificar sites". Sem isso, o aviso aparece, e o
+"Avançado → Continuar para localhost" abre o site do mesmo jeito, com a conexão criptografada.
 
 **Porta 5432 ocupada** por um PostgreSQL instalado na máquina (só no desenvolvimento, que é onde o banco
 fica publicado): publique o banco em outra porta com
